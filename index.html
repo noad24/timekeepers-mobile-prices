@@ -1,0 +1,69 @@
+<!doctype html><html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TK • Prices (Mobile)</title>
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--fg:#e8ecf1;--muted:#98a2b3}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,Segoe UI,Roboto,Arial}
+  .wrap{max-width:720px;margin:16px auto;padding:16px}
+  .card{background:var(--card);border-radius:14px;padding:18px 16px;margin:12px 0;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+  h1{font-size:22px;margin:0 0 10px}
+  h2{font-size:16px;margin:10px 0 8px;color:var(--muted)}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  .row:last-child{border-bottom:0}
+  .name{font-weight:600}
+  .price{font-variant-numeric:tabular-nums}
+  .tag{background:#222733;color:#cbd5e1;border-radius:999px;padding:3px 10px;font-size:12px;margin-left:8px}
+  .cta{display:block;text-align:center;background:#3b82f6;color:#fff;text-decoration:none;border-radius:10px;padding:14px 16px;margin-top:12px}
+  .small{color:var(--muted);font-size:12px;margin-top:6px}
+</style>
+<div class="wrap" id="app"><div class="card">Loading…</div></div>
+<script>
+const params = new URLSearchParams(location.search);
+const b64 = params.get("data");
+const app = document.getElementById("app");
+function safe(t){return document.createTextNode(t||"")}
+if(!b64){
+  app.innerHTML = `<div class="card"><h1>Missing data</h1>
+  <div class="small">Use Discohook “Share → Direct link” and append its <code>?data=...</code> here.</div></div>`;
+} else {
+  try {
+    const jsonStr = atob(b64);
+    const payload = JSON.parse(jsonStr);
+    const msg = (payload.messages||[{}])[0] || {};
+    const e = (msg.data?.embeds||[{}])[0] || {};
+    const title = e.title || "Price List";
+    const desc  = e.description || "";
+    const fields = e.fields || [];
+    const root = document.createElement("div");
+    const head = document.createElement("div"); head.className="card";
+    const h1 = document.createElement("h1"); h1.appendChild(safe(title));
+    const tag = document.createElement("span"); tag.className="tag"; tag.textContent="Mobile";
+    h1.appendChild(tag); head.appendChild(h1);
+    if(desc){ const p=document.createElement("div"); p.className="small"; p.appendChild(safe(desc)); head.appendChild(p); }
+    root.appendChild(head);
+    fields.forEach(f=>{
+      const card=document.createElement("div"); card.className="card";
+      if(f.name){ const h2=document.createElement("h2"); h2.appendChild(safe(f.name)); card.appendChild(h2); }
+      const lines=(f.value||"").split(/\r?\n/).filter(Boolean);
+      lines.forEach(line=>{
+        const m=line.match(/^(.*?)(\s+|\s*[:\-–]\s*)([\d.,]+k?\+?(?:\s*•.*)?)$/i);
+        const row=document.createElement("div"); row.className="row";
+        const left=document.createElement("div"); left.className="name";
+        const right=document.createElement("div"); right.className="price";
+        if(m){ left.appendChild(safe(m[1].trim())); right.appendChild(safe(m[3].trim())); }
+        else { left.appendChild(safe(line)); right.appendChild(safe("")); }
+        row.appendChild(left); row.appendChild(right); card.appendChild(row);
+      });
+      root.appendChild(card);
+    });
+    const comps = msg.data?.components||[];
+    const buttons = comps.flatMap(c=>c.components||[]).filter(x=>x.type===2 && x.style===5 && x.url);
+    const reserve = buttons.find(b=>/reserve|book/i.test(b.label||"")) || buttons[0];
+    if(reserve){ const a=document.createElement("a"); a.className="cta"; a.href=reserve.url; a.textContent=reserve.label||"Reserve"; root.appendChild(a); }
+    app.innerHTML=""; app.appendChild(root);
+  } catch(err){
+    app.innerHTML = `<div class="card"><h1>Error</h1><div class="small">${String(err)}</div></div>`;
+  }
+}
+</script>
+</html>
